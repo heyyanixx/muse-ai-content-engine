@@ -1,0 +1,21 @@
+{
+  "name": "heyyanixx-remotion-reels",
+  "version": "1.0.0",
+  "description": "Free 1080x1920 30fps vertical promo reels starter template for heyyanixx AI Studio (Remotion + React)",
+  "private": true,
+  "scripts": {
+    "studio": "npx remotion studio",
+    "render": "npx remotion render src/Root.tsx PromoReel out/promo-reel.mp4 --codec=h264 --crf=20",
+    "render:lsp": "npx remotion render src/Root.tsx PromoReel out/lsp-fashion-reel.mp4 --props='{\"clientName\":\"LSP FASHION\",\"tagline\":\"Luxury E-Commerce Experience\"}'"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.220",
+    "@remotion/cli": "^4.0.220"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "@types/react": "^18.3.1"
+  }
+}
