@@ -1,0 +1,239 @@
+{
+  "name": "Heyyanixx AI Content Engine (UGC + OpenJutsu + Muse AI Tracker)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "heyyanixx-content",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "1. Trigger (Webhook / Manual)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "job_id",
+              "value": "={{ 'JOB-' + $now.toFormat('yyyyMMdd-HHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "product_or_topic",
+              "value": "={{ $json.body?.topic || 'LSP Fashion Streetwear Drop' }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "source_video",
+              "value": "={{ $json.body?.source_video || 'C:/heyyanixx-ai/input/base.mp4' }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "character_image",
+              "value": "={{ $json.body?.character_image || 'C:/heyyanixx-ai/input/model.png' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "status",
+              "value": "STARTED",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "node-init-job",
+      "name": "2. Muse AI - Init Job & Variables",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are Muse AI, the assistant and strategist for heyyanixx AI Studio. For the topic: \" + $json.product_or_topic + \", return strict JSON with keys: ugc_hook, ugc_script_hinglish, yt_title, yt_description, yt_tags (array), thumbnail_prompt.\"\n    }]\n  }]\n}"
+      },
+      "id": "node-muse-gemini",
+      "name": "3. Muse AI - UGC Script & Viral SEO (Gemini Free)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8188/prompt",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"client_id\": \"heyyanixx-n8n\",\n  \"prompt\": {\n    \"comment\": \"Paste your exported ComfyUI OpenJutsu API workflow JSON here (from github.com/D3voz/openjutsu)\",\n    \"source_video\": \"{{ $('2. Muse AI - Init Job & Variables').item.json.source_video }}\",\n    \"character_image\": \"{{ $('2. Muse AI - Init Job & Variables').item.json.character_image }}\"\n  }\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-openjutsu",
+      "name": "4. OpenJutsu (Local ComfyUI Video Swap)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "command": "python C:\\heyyanixx-ai\\social-media-scheduler\\scheduler.py --folder C:\\heyyanixx-ai\\output --platforms youtube,instagram,facebook"
+      },
+      "id": "node-upload-github",
+      "name": "5. Multi-Platform Upload (GitHub Scheduler)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        300
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "command": "powershell -Command \"$entry = @{ job_id='{{ $('2. Muse AI - Init Job & Variables').item.json.job_id }}'; topic='{{ $('2. Muse AI - Init Job & Variables').item.json.product_or_topic }}'; time=(Get-Date -Format o); status='DONE' } | ConvertTo-Json -Compress; Add-Content -Path C:\\heyyanixx-ai\\muse-tracker.jsonl -Value $entry\""
+      },
+      "id": "node-muse-tracker",
+      "name": "6. Muse AI - Save to Local Tracker",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{ $env.TELEGRAM_CHAT_ID }}\",\n  \"text\": \"Muse AI Update: Job {{ $('2. Muse AI - Init Job & Variables').item.json.job_id }} done for {{ $('2. Muse AI - Init Job & Variables').item.json.product_or_topic }}. Tracker updated!\"\n}"
+      },
+      "id": "node-telegram-notify",
+      "name": "7. Muse AI - Notify Anish (Telegram)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1740,
+        300
+      ],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "1. Trigger (Webhook / Manual)": {
+      "main": [
+        [
+          {
+            "node": "2. Muse AI - Init Job & Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Muse AI - Init Job & Variables": {
+      "main": [
+        [
+          {
+            "node": "3. Muse AI - UGC Script & Viral SEO (Gemini Free)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Muse AI - UGC Script & Viral SEO (Gemini Free)": {
+      "main": [
+        [
+          {
+            "node": "4. OpenJutsu (Local ComfyUI Video Swap)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. OpenJutsu (Local ComfyUI Video Swap)": {
+      "main": [
+        [
+          {
+            "node": "5. Multi-Platform Upload (GitHub Scheduler)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Multi-Platform Upload (GitHub Scheduler)": {
+      "main": [
+        [
+          {
+            "node": "6. Muse AI - Save to Local Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Muse AI - Save to Local Tracker": {
+      "main": [
+        [
+          {
+            "node": "7. Muse AI - Notify Anish (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
